@@ -33,7 +33,6 @@ header h1 {
   font-weight: 700;
   line-height: 1.2;
 }
-header p { margin: .25rem 0 0; color: var(--muted); }
 
 main {
   max-width: 640px;
@@ -98,7 +97,6 @@ legend {
   background: var(--chip);
   border-radius: 8px;
 }
-.mix legend { float: left; width: 100%; font-size: .9rem; }
 .mix-row {
   clear: both;
   display: flex;

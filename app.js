@@ -95,7 +95,6 @@ function mixCard(p, i) {
     el('h3', { textContent: p.name }),
     formatChoices(p, i),
     el('fieldset', { className: 'mix', id: `s-${i}` },
-      el('legend', { id: `l-${i}` }),
       ...p.flavors.map((s, j) => {
         const minus = step(j, -1, '−');
         const plus = step(j, 1, '+');
@@ -184,7 +183,6 @@ function update() {
       }
       const sum = mixSum(i);
       document.getElementById(`s-${i}`).hidden = !size;
-      document.getElementById(`l-${i}`).textContent = `Choisissez vos ${size} saveurs (${sum}/${size})`;
       p.flavors.forEach((s, j) => {
         document.getElementById(`c-${i}-${j}`).textContent = mixCounts[i][j];
         menuEl.querySelector(`[data-mix="${i}:${j}:-1"]`).disabled = mixCounts[i][j] === 0;
