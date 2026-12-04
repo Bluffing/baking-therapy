@@ -24,6 +24,8 @@ const MIN_LEAD_DAYS = 1;
 const PICKUP_WEEKDAYS = [5, 1]; // Friday, Monday
 // Orders placed on a Sunday get Thursday instead of Monday.
 const SUNDAY_PICKUP_WEEKDAYS = [5, 4]; // Friday, Thursday
+// Dates with no pickup (yyyy-MM-dd), e.g. ['2026-12-11']. Past dates can stay, they do nothing.
+const CLOSED_DATES = ['2026-12-11'];
 // Safety cap for "quantite" products without max_total.
 const DEFAULT_MAX_QTY = 10;
 
@@ -103,7 +105,7 @@ function pickupDates_() {
       }
     }
   });
-  return dates.sort();
+  return dates.filter(date => CLOSED_DATES.indexOf(date) < 0).sort();
 }
 
 function readProducts_() {

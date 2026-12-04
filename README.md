@@ -9,7 +9,7 @@ Browser (GitHub Pages) --GET menu / POST order--> Apps Script web app --> Google
 - **Live site:** https://bluffing.github.io/baking-therapy/
 - **Orders:** appear in the `Commandes` tab. Use the `statut` column however you like (nouvelle, prête, cueillie).
 - **Customer info:** name only.
-- **Pickup:** the next Friday or the next Monday (at least 1 day ahead). On Sundays, Thursday replaces Monday. Change `PICKUP_WEEKDAYS` / `SUNDAY_PICKUP_WEEKDAYS` / `MIN_LEAD_DAYS` at the top of `Code.gs`.
+- **Pickup:** the next Friday or the next Monday (at least 1 day ahead). On Sundays, Thursday replaces Monday. Change `PICKUP_WEEKDAYS` / `SUNDAY_PICKUP_WEEKDAYS` / `MIN_LEAD_DAYS` at the top of `Code.gs`. To skip a pickup day (closed that day), add its date to `CLOSED_DATES`.
 - **Payment:** taken at pickup (no online payment).
 
 ## Menu (`Produits` tab)
