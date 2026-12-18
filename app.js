@@ -32,7 +32,8 @@ async function load() {
   try {
     const res = await fetch(SCRIPT_URL);
     const data = await res.json();
-    products = data.products || [];
+    // An older Apps Script sends no option groups: use the flavors as one unlabeled group.
+    products = (data.products || []).map(p => p.groups ? p : { ...p, groups: p.flavors.length ? [{ label: '', options: p.flavors }] : [] });
     renderMenu();
     renderPickup(data.pickupDates || []);
   } catch (err) {
@@ -160,7 +161,9 @@ function readOrder() {
       p.flavors.forEach((s, j) => mixCounts[i][j] && (quantities[s] = mixCounts[i][j]));
       items.push({ id: p.id, format: format.label, quantities });
     } else {
-      items.push({ id: p.id, format: format.label, choices: p.groups.map((g, k) => g.options.length > 1 ? checkedValue(`s-${i}-${k}`) : g.options[0]) });
+      const choices = p.groups.map((g, k) => g.options.length > 1 ? checkedValue(`s-${i}-${k}`) : g.options[0]);
+      // "flavor" keeps an older Apps Script working.
+      items.push({ id: p.id, format: format.label, choices, flavor: choices[0] });
     }
     total += format.price;
   });
