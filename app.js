@@ -70,17 +70,21 @@ function formatChoices(p, i) {
     ...p.formats.map(f => choice('radio', `f-${i}`, f.label, `${f.label} - ${money(f.price)}`)));
 }
 
-// Formats plus a flavor radio group when there's more than one flavor.
+// Formats plus a radio group for each option group (e.g. Gâteau, Glaçage) with more than one option.
 function formatCard(p, i) {
   const card = el('div', { className: 'product' }, el('h3', { textContent: p.name }));
-  if (p.flavors.length === 1) card.append(el('p', { className: 'muted', textContent: p.flavors[0] }));
+  p.groups.forEach(g => {
+    if (g.options.length === 1) card.append(el('p', { className: 'muted', textContent: g.label ? `${g.label} : ${g.options[0]}` : g.options[0] }));
+  });
   card.append(formatChoices(p, i));
 
-  if (p.flavors.length > 1) {
-    card.append(el('fieldset', { className: 'flavors', id: `s-${i}` },
-      el('legend', { textContent: 'Saveur' }),
-      ...p.flavors.map(s => choice('radio', `s-${i}`, s, s))));
-  }
+  p.groups.forEach((g, k) => {
+    if (g.options.length > 1) {
+      card.append(el('fieldset', { className: 'flavors', id: `s-${i}-${k}` },
+        el('legend', { textContent: g.label || 'Saveur' }),
+        ...g.options.map(s => choice('radio', `s-${i}-${k}`, s, s))));
+    }
+  });
   return card;
 }
 
@@ -156,7 +160,7 @@ function readOrder() {
       p.flavors.forEach((s, j) => mixCounts[i][j] && (quantities[s] = mixCounts[i][j]));
       items.push({ id: p.id, format: format.label, quantities });
     } else {
-      items.push({ id: p.id, format: format.label, flavor: p.flavors.length > 1 ? checkedValue(`s-${i}`) : p.flavors[0] });
+      items.push({ id: p.id, format: format.label, choices: p.groups.map((g, k) => g.options.length > 1 ? checkedValue(`s-${i}-${k}`) : g.options[0]) });
     }
     total += format.price;
   });
@@ -188,11 +192,15 @@ function update() {
         menuEl.querySelector(`[data-mix="${i}:${j}:-1"]`).disabled = mixCounts[i][j] === 0;
         menuEl.querySelector(`[data-mix="${i}:${j}:1"]`).disabled = sum >= size;
       });
-    } else if (p.flavors.length > 1) {
-      // Flavors only matter once a format is chosen.
-      const flavors = document.getElementById(`s-${i}`);
-      flavors.hidden = !checkedValue(`f-${i}`);
-      if (flavors.hidden) flavors.querySelectorAll('input').forEach(input => (input.checked = false));
+    } else {
+      // Options only matter once a format is chosen.
+      const chosen = checkedValue(`f-${i}`);
+      p.groups.forEach((g, k) => {
+        const options = document.getElementById(`s-${i}-${k}`);
+        if (!options) return;
+        options.hidden = !chosen;
+        if (!chosen) options.querySelectorAll('input').forEach(input => (input.checked = false));
+      });
     }
   });
   const { total } = readOrder();
@@ -210,10 +218,15 @@ form.addEventListener('submit', async e => {
   const { items } = readOrder();
   const name = form.elements.name.value.trim();
   const pickupDate = checkedValue('pickupDate');
-  const missingFlavor = products.find((p, i) => p.mode === 'format' && p.flavors.length > 1 && checkedValue(`f-${i}`) && !checkedValue(`s-${i}`));
+  let missingChoice = '';
+  products.forEach((p, i) => {
+    if (missingChoice || p.mode !== 'format' || !checkedValue(`f-${i}`)) return;
+    const g = p.groups.find((g, k) => g.options.length > 1 && !checkedValue(`s-${i}-${k}`));
+    if (g) missingChoice = `Choisissez ${g.label ? `une option « ${g.label} »` : 'une saveur'} pour ${p.name}.`;
+  });
   const incompleteMix = products.findIndex((p, i) => p.mode === 'melange' && mixSizes[i] && mixSum(i) !== mixSizes[i]);
 
-  if (missingFlavor) return void (messageEl.textContent = `Choisissez une saveur pour ${missingFlavor.name}.`);
+  if (missingChoice) return void (messageEl.textContent = missingChoice);
   if (incompleteMix >= 0) {
     const i = incompleteMix;
     return void (messageEl.textContent = `Choisissez encore ${mixSizes[i] - mixSum(i)} saveur(s) pour ${products[i].name}.`);

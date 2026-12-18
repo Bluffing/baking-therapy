@@ -9,7 +9,7 @@ Browser (GitHub Pages) --GET menu / POST order--> Apps Script web app --> Google
 - **Live site:** https://bluffing.github.io/baking-therapy/
 - **Orders:** appear in the `Commandes` tab. Use the `statut` column however you like (nouvelle, prête, cueillie).
 - **Customer info:** name only.
-- **Pickup:** the next Friday or the next Monday (at least 1 day ahead). On Sundays, Thursday replaces Monday. Change `PICKUP_WEEKDAYS` / `SUNDAY_PICKUP_WEEKDAYS` / `MIN_LEAD_DAYS` at the top of `Code.gs`. To skip a pickup day (closed that day), add its date to `CLOSED_DATES`.
+- **Pickup:** the next Friday or the next Monday (at least 1 day ahead). On Sundays, Thursday replaces Monday. Change `PICKUP_WEEKDAYS` / `SUNDAY_PICKUP_WEEKDAYS` / `MIN_LEAD_DAYS` at the top of `Code.gs`. To skip a pickup day (closed that day), add its date to `CLOSED_DATES`. To add a one-off pickup on another day, add it to `EXTRA_DATES`.
 - **Payment:** taken at pickup (no online payment).
 
 ## Menu (`Produits` tab)
@@ -22,7 +22,7 @@ Browser (GitHub Pages) --GET menu / POST order--> Apps Script web app --> Google
 | `nom` | name shown on the site |
 | `mode` | `format`: pick one format + one flavor. One format shows as a checkbox, several as radio buttons.<br>`melange`: pick one format, then mix flavors to fill it exactly. The box size is the number at the start of the format (`6 biscuits=10` is 6).<br>`quantite`: pick a quantity per flavor, up to `max_total` combined |
 | `formats` | `label=price` separated by `;`, e.g. `3 biscuits=5; 6 biscuits=10`. For `quantite`, the unit price, e.g. `1 pain=5` |
-| `saveurs` | flavors separated by `;`. Remove one to stop offering it |
+| `saveurs` | flavors separated by `;`. Remove one to stop offering it.<br>`format` only: several choices to make, e.g. cake and frosting, as groups separated by `\|`, each `Label: option; option`. Example: `Gâteau: Chocolat; Vanille \| Glaçage: Chocolat; Vanille`. |
 | `max_total` | `quantite` only: max combined quantity |
 | `disponible` | `oui` to show, `non` to hide |
 

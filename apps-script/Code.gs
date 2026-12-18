@@ -7,7 +7,7 @@
  *
  * Products tab:
  *   mode "format":   customer picks one format (e.g. "3 biscuits=5; 6 biscuits=10") and one saveur.
- *                    A single format shows as a checkbox.
+ *                    A single format shows as a checkbox. Several choice groups: "Gâteau: Chocolat; Vanille | Glaçage: ..."
  *   mode "quantite": customer picks a quantity per saveur, priced with the first format,
  *                    max_total loaves/items combined.
  *   mode "melange":  customer picks one format, then mixes saveurs to fill it exactly. The box size is
@@ -25,7 +25,9 @@ const PICKUP_WEEKDAYS = [5, 1]; // Friday, Monday
 // Orders placed on a Sunday get Thursday instead of Monday.
 const SUNDAY_PICKUP_WEEKDAYS = [5, 4]; // Friday, Thursday
 // Dates with no pickup (yyyy-MM-dd), e.g. ['2026-12-11']. Past dates can stay, they do nothing.
-const CLOSED_DATES = ['2026-12-11'];
+const CLOSED_DATES = ['2026-12-11', '2026-12-21', '2026-12-24', '2026-12-25'];
+// Extra pickup dates on other weekdays (yyyy-MM-dd), offered once they are within the next week.
+const EXTRA_DATES = ['2026-12-23'];
 // Safety cap for "quantite" products without max_total.
 const DEFAULT_MAX_QTY = 10;
 
@@ -89,11 +91,12 @@ function doPost(e) {
   }
 }
 
-/** Next date (>= MIN_LEAD_DAYS away) for each pickup weekday, sorted. */
+/** Next date (>= MIN_LEAD_DAYS away) for each pickup weekday, plus upcoming EXTRA_DATES, sorted. */
 function pickupDates_() {
   const tz = Session.getScriptTimeZone();
   // 'u' is 1 (Monday) to 7 (Sunday); % 7 makes Sunday 0.
   const weekdayOf = date => Number(Utilities.formatDate(date, tz, 'u')) % 7;
+  const dayString = d => Utilities.formatDate(new Date(Date.now() + d * 86400000), tz, 'yyyy-MM-dd');
   const weekdays = weekdayOf(new Date()) === 0 ? SUNDAY_PICKUP_WEEKDAYS : PICKUP_WEEKDAYS;
   const dates = [];
   weekdays.forEach(weekday => {
@@ -105,6 +108,9 @@ function pickupDates_() {
       }
     }
   });
+  const first = dayString(MIN_LEAD_DAYS);
+  const last = dayString(MIN_LEAD_DAYS + 6);
+  EXTRA_DATES.forEach(date => date >= first && date <= last && dates.indexOf(date) < 0 && dates.push(date));
   return dates.filter(date => CLOSED_DATES.indexOf(date) < 0).sort();
 }
 
@@ -119,6 +125,7 @@ function readProducts_() {
       mode: parseMode_(r[2]),
       formats: parseFormats_(r[3]),
       flavors: splitList_(r[4]),
+      groups: parseGroups_(r[4]),
       maxTotal: Math.floor(Number(r[5])) || DEFAULT_MAX_QTY,
     }))
     .map(p => (p.mode === 'melange' ? Object.assign(p, { formats: p.formats.filter(f => f.size > 0) }) : p))
@@ -143,6 +150,22 @@ function parseFormats_(text) {
       return { label, price, size: parseInt(label, 10) || 0 };
     })
     .filter(f => f && f.label && f.price >= 0);
+}
+
+/**
+ * "format" option groups: "Gâteau: Chocolat; Vanille | Glaçage: Chocolat; Vanille"
+ *   -> [{ label: 'Gâteau', options: ['Chocolat', 'Vanille'] }, { label: 'Glaçage', ... }]
+ * Without "|" it is one unlabeled group (the usual list of saveurs).
+ */
+function parseGroups_(text) {
+  const value = String(text == null ? '' : text);
+  if (value.indexOf('|') < 0) return [{ label: '', options: splitList_(value) }].filter(g => g.options.length);
+  return value.split('|')
+    .map(part => {
+      const i = part.indexOf(':');
+      return i < 0 ? { label: '', options: splitList_(part) } : { label: part.slice(0, i).trim(), options: splitList_(part.slice(i + 1)) };
+    })
+    .filter(g => g.options.length);
 }
 
 /** Valid per-flavor quantities -> { count, text: "2 Blanc, 1 Brun" } */
@@ -209,13 +232,14 @@ function validate_(body) {
       return;
     }
 
-    let flavor = '';
-    if (product.flavors.length === 1) flavor = product.flavors[0];
-    if (product.flavors.length > 1) {
-      flavor = product.flavors.find(f => f === item.flavor);
-      if (!flavor) throw new Error('Choisissez une saveur pour ' + product.name + '.');
-    }
-    lines.push(product.name + ' : ' + format.label + (flavor ? ' - ' + flavor : '') + ' (' + money_(format.price) + ')');
+    // One choice per option group; older pages send a single "flavor".
+    const choices = Array.isArray(item.choices) ? item.choices : [item.flavor];
+    const parts = product.groups.map((g, k) => {
+      const option = g.options.length === 1 ? g.options[0] : g.options.find(o => o === choices[k]);
+      if (!option) throw new Error('Choisissez ' + (g.label ? 'une option « ' + g.label + ' »' : 'une saveur') + ' pour ' + product.name + '.');
+      return g.label ? g.label + ' : ' + option : option;
+    });
+    lines.push(product.name + ' : ' + format.label + (parts.length ? ' - ' + parts.join(' / ') : '') + ' (' + money_(format.price) + ')');
     total += format.price;
   });
   if (!lines.length) throw new Error('Votre commande est vide.');
